@@ -1,0 +1,11 @@
+export interface SnapContent { image?: string; bg: string; emoji?: string; caption?: string }
+export interface Friend { id: string; name: string; username: string; emoji: string; color: string; streak: number; newSnap: boolean; unread: number }
+export interface Message { id: string; friendId: string; from: 'me' | 'them'; ts: number; text?: string; snap?: SnapContent; ephemeral?: boolean; opened?: boolean }
+export interface StoryItem extends SnapContent { id: string; ts: number }
+export interface Story { authorId: string; items: StoryItem[]; seen: boolean }
+export interface Settings { sound: boolean; notifications: boolean }
+export interface Profile { name: string; username: string; score: number }
+export interface AppState {
+  profile: Profile; settings: Settings; friends: Friend[]; suggestions: Friend[];
+  messages: Message[]; stories: Story[]; lastSnap: string | null;
+}
