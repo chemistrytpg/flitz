@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Bell, LogOut, Moon, RotateCcw, ShieldCheck, Sun, Volume2, X, Zap, Users, Trash2, Monitor } from 'lucide-react';
+import { Bell, Camera, LogOut, Moon, RotateCcw, ShieldCheck, Sun, Volume2, X, Zap, Users, Trash2, Monitor, Check } from 'lucide-react';
+import Avatar from './Avatar';
 import { useAuth } from '../auth';
 import { useStore } from '../store';
 import Snapcode from './Snapcode';
@@ -7,10 +8,15 @@ import Toggle from './Toggle';
 
 type Theme = 'light' | 'dark' | 'system';
 export default function ProfileModal({ onClose, onAdmin, onFriends }: { onClose: () => void; onAdmin: () => void; onFriends: () => void }) {
-  const { profile, settings, updateSettings, updateProfile, reset, cloud, me } = useStore();
+  const { profile, settings, updateSettings, updateProfile, updateAvatar, updateEmoji, reset, cloud, me } = useStore();
   const { signOut, deleteAccount } = useAuth();
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('flitz-theme') as Theme) || 'system');
   const [deleting, setDeleting] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarMessage, setAvatarMessage] = useState('');
+  const avatarChoices = ['😎','🦊','🐼','🐸','🦁','🐙','🦄','🐧','🐯','🦉','🐳','👾','🤖','🐻','🐨','🐱','🐲','👻','🦋','⭐'];
+  const saveAvatar = async (file?: File) => { if (!file) return; setAvatarBusy(true); const err = await updateAvatar(file); setAvatarBusy(false); setAvatarMessage(err || 'Profilbild aktualisiert.'); };
+  const saveEmoji = async (emoji: string) => { const err = await updateEmoji(emoji); setAvatarMessage(err || 'Avatar aktualisiert.'); };
   useEffect(() => {
     const apply = () => { const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = dark ? 'dark' : 'light'; };
     apply(); localStorage.setItem('flitz-theme', theme);
@@ -24,12 +30,15 @@ export default function ProfileModal({ onClose, onAdmin, onFriends }: { onClose:
     <div className="theme-panel no-scrollbar max-h-[92%] w-full animate-slide-up overflow-y-auto rounded-t-[30px]" onClick={e => e.stopPropagation()}>
       <div className="flex flex-col items-center gap-3 bg-gradient-to-br from-violet-600 to-fuchsia-600 px-6 pb-8 pt-5 text-white">
         <button onClick={onClose} aria-label="Schließen" className="self-end rounded-full bg-white/15 p-1.5"><X className="h-5 w-5" /></button>
+        <div className="relative"><Avatar f={{ emoji: profile.emoji, avatarUrl: profile.avatarUrl, color: '#c4b5fd', name: profile.name }} size={104} className="ring-4 ring-white/80"/><label className="absolute -bottom-1 -right-1 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white text-violet-700 shadow-lg"><Camera size={17}/><input type="file" accept="image/*" className="hidden" disabled={avatarBusy} onChange={e => { void saveAvatar(e.target.files?.[0]); e.currentTarget.value = ''; }}/></label></div>
         <Snapcode username={profile.username} />
         {cloud ? <div className="text-2xl font-extrabold">{profile.name}</div> : <input value={profile.name} onChange={e => updateProfile({ name: e.target.value })} aria-label="Anzeigename" className="w-full bg-transparent text-center text-2xl font-extrabold outline-none" />}
         <div className="text-sm font-semibold text-white/75">@{profile.username}{me?.role === 'admin' && ' · Admin'}</div>
+        <div className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold">{avatarBusy ? 'Bild wird hochgeladen …' : 'Profilbild & Avatar bearbeiten'}</div>
         <div className="flex items-center gap-1.5 rounded-full bg-black/25 px-4 py-1.5 font-extrabold"><Zap className="h-4 w-4 fill-current" />Score {profile.score.toLocaleString('de-DE')}</div>
       </div>
       <div className="space-y-5 px-6 py-5">
+        <section className="rounded-3xl border border-[var(--line)] p-4"><div className="mb-3 flex items-center justify-between"><div><h3 className="font-extrabold">Dein Avatar</h3><p className="text-xs text-[var(--muted)]">Wähle einen Bitmoji-Style-Charakter oder lade ein Foto hoch.</p></div><Camera className="text-violet-500" size={20}/></div><div className="grid grid-cols-5 gap-2">{avatarChoices.map(emoji => <button key={emoji} onClick={() => void saveEmoji(emoji)} aria-label={`Avatar ${emoji} auswählen`} className={`relative flex aspect-square items-center justify-center rounded-2xl text-2xl transition hover:scale-105 ${profile.emoji === emoji ? 'bg-violet-500/20 ring-2 ring-violet-500' : 'bg-[var(--app-bg)]'}`}>{emoji}{profile.emoji === emoji && <Check size={11} className="absolute"/>}</button>)}</div>{avatarMessage && <p role="status" className="mt-3 text-xs font-semibold text-violet-500">{avatarMessage}</p>}</section>
         <button onClick={() => { onClose(); onFriends(); }} className="flex w-full items-center gap-3 rounded-2xl bg-violet-500/10 p-4 text-left"><Users className="h-5 w-5 text-violet-500"/><span className="flex-1 font-bold">Freunde verwalten</span><span className="text-xs text-[var(--muted)]">Suchen & hinzufügen →</span></button>
         <div><h3 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">Darstellung</h3><div className="grid grid-cols-3 gap-2">{([{id:'light',label:'Hell',Icon:Sun},{id:'dark',label:'Dunkel',Icon:Moon},{id:'system',label:'System',Icon:Monitor}] as const).map(x => <button key={x.id} onClick={() => setTheme(x.id)} className={`flex flex-col items-center gap-2 rounded-2xl border p-3 text-sm font-bold transition ${theme === x.id ? 'border-violet-500 bg-violet-500/10 text-violet-500' : 'border-[var(--line)]'}`}><x.Icon size={19}/>{x.label}</button>)}</div></div>
         <div><h3 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">Einstellungen</h3><div className="space-y-4"><label className="flex items-center gap-3"><Volume2 className="h-5 w-5"/><span className="flex-1 font-semibold">Ton</span><Toggle on={settings.sound} onChange={v => updateSettings({ sound: v })} label="Ton"/></label><label className="flex items-center gap-3"><Bell className="h-5 w-5"/><span className="flex-1 font-semibold">Benachrichtigungen</span><Toggle on={settings.notifications} onChange={v => updateSettings({ notifications: v })} label="Benachrichtigungen"/></label></div></div>
