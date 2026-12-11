@@ -1,19 +1,42 @@
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+
 import { beep } from './lib/sound';
 import { cloud, toMessage, type MsgRow } from './services/cloud';
 import { storage } from './services/storage';
 import { sb } from './services/supabase';
-import type { AppState, Friend, Me, Message, Profile, Settings, SnapContent, StoryItem } from './types';
+
+import type {
+  AppState,
+  Friend,
+  Me,
+  Message,
+  Profile,
+  Settings,
+  SnapContent,
+  StoryItem,
+} from './types';
 
 interface Store extends AppState {
   typing: Record<string, boolean>;
   notice: string | null;
   cloud: boolean;
   me: Me;
+
   setActiveChat(id: string | null): void;
   sendText(friendId: string, text: string): void;
-  sendSnap(friendIds: string[], image: string, opts: { ephemeral: boolean; toStory: boolean }): void;
+  sendSnap(
+    friendIds: string[],
+    image: string,
+    opts: { ephemeral: boolean; toStory: boolean }
+  ): void;
   openSnap(messageId: string): void;
   markRead(friendId: string): void;
   markStorySeen(authorId: string): void;
@@ -24,23 +47,45 @@ interface Store extends AppState {
   searchUsers(q: string): Promise<Friend[]>;
   addCloudFriend(f: Friend): Promise<string | null>;
   blockUser(id: string): Promise<void>;
-  reportUser(friendId: string, reason: string, details: string, msg?: Message): Promise<string | null>;
+  reportUser(
+    friendId: string,
+    reason: string,
+    details: string,
+    msg?: Message
+  ): Promise<string | null>;
 }
 
 const Ctx = createContext<Store | null>(null);
 
 export const useStore = () => {
   const c = useContext(Ctx);
-  if (!c) throw new Error('StoreProvider fehlt');
+
+  if (!c) {
+    throw new Error('StoreProvider fehlt');
+  }
+
   return c;
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-export function StoreProvider({ me, children }: { me: Me; children: ReactNode }) {
+export function StoreProvider({
+  me,
+  children,
+}: {
+  me: Me;
+  children: ReactNode;
+}) {
   const [state, setState] = useState<AppState>(() => ({
-    profile: { name: me.displayName, username: me.username, score: me.score },
-    settings: storage.get('settings', { sound: true, notifications: true }),
+    profile: {
+      name: me.displayName,
+      username: me.username,
+      score: me.score,
+    },
+    settings: storage.get<Settings>('settings', {
+      sound: true,
+      notifications: true,
+    }),
     friends: [],
     suggestions: [],
     messages: [],
@@ -49,7 +94,7 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
     blocked: [],
   }));
 
-  const [typing, setTyping] = useState<Record<string, boolean>>({});
+  const [typing] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
 
   const ref = useRef(state);
@@ -68,9 +113,13 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
 
   useEffect(() => {
     const load = () =>
-      cloud.load(me.id).then(d => setState(s => ({ ...s, ...d })));
+      cloud.load(me.id).then(d => {
+        setState(s => ({ ...s, ...d }));
+      });
 
-    load().catch(() => flash('Daten konnten nicht geladen werden.'));
+    load().catch(() => {
+      flash('Daten konnten nicht geladen werden.');
+    });
 
     const ch = sb
       .channel(`inbox-${me.id}`)
@@ -84,7 +133,9 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
         },
         payload => {
           const m = toMessage(payload.new as MsgRow, me.id);
-          const from = ref.current.friends.find(f => f.id === m.friendId);
+          const from = ref.current.friends.find(
+            f => f.id === m.friendId
+          );
 
           if (!from) {
             load();
@@ -100,14 +151,18 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
               f.id === m.friendId
                 ? {
                     ...f,
-                    unread: !open && m.text ? f.unread + 1 : f.unread,
-                    newSnap: !open && !!m.snap ? true : f.newSnap,
+                    unread:
+                      !open && m.text ? f.unread + 1 : f.unread,
+                    newSnap:
+                      !open && !!m.snap ? true : f.newSnap,
                   }
                 : f
             ),
           }));
 
-          if (ref.current.settings.sound) beep();
+          if (ref.current.settings.sound) {
+            beep();
+          }
 
           if (!open && ref.current.settings.notifications) {
             flash(`${from.name}: ${m.text ?? 'Neuer Snap'}`);
@@ -123,7 +178,11 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
 
   const pushCloud = (
     friendId: string,
-    p: { text?: string; image?: string; ephemeral?: boolean }
+    p: {
+      text?: string;
+      image?: string;
+      ephemeral?: boolean;
+    }
   ) => {
     const tmp = uid();
 
@@ -133,7 +192,9 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
       from: 'me',
       ts: Date.now(),
       text: p.text,
-      snap: p.image ? { image: p.image, bg: '#111' } : undefined,
+      snap: p.image
+        ? { image: p.image, bg: '#111' }
+        : undefined,
       ephemeral: p.ephemeral,
       opened: false,
     };
@@ -149,6 +210,7 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
           ...s,
           messages: s.messages.filter(m => m.id !== tmp),
         }));
+
         flash(r);
       } else {
         setState(s => ({
@@ -177,7 +239,10 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
     },
 
     sendSnap: (ids, image, opts) => {
-      const snap: SnapContent = { image, bg: '#111' };
+      const snap: SnapContent = {
+        image,
+        bg: '#111',
+      };
 
       if (opts.toStory) {
         const it: StoryItem = {
@@ -192,28 +257,51 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
           stories: s.stories.some(x => x.authorId === 'me')
             ? s.stories.map(x =>
                 x.authorId === 'me'
-                  ? { ...x, items: [...x.items, it], seen: false }
+                  ? {
+                      ...x,
+                      items: [...x.items, it],
+                      seen: false,
+                    }
                   : x
               )
-            : [{ authorId: 'me', items: [it], seen: false }, ...s.stories],
+            : [
+                {
+                  authorId: 'me',
+                  items: [it],
+                  seen: false,
+                },
+                ...s.stories,
+              ],
         }));
 
         cloud.addStory(me.id, image).then(e => {
-          if (e) flash('Story konnte nicht gespeichert werden.');
+          if (e) {
+            flash('Story konnte nicht gespeichert werden.');
+          }
         });
       } else {
-        setState(s => ({ ...s, lastSnap: image }));
+        setState(s => ({
+          ...s,
+          lastSnap: image,
+        }));
       }
 
-      ids.forEach(id =>
-        pushCloud(id, { image, ephemeral: opts.ephemeral })
-      );
+      ids.forEach(id => {
+        pushCloud(id, {
+          image,
+          ephemeral: opts.ephemeral,
+        });
+      });
 
-      const points = ids.length * 3 + (opts.toStory ? 5 : 0);
+      const points =
+        ids.length * 3 + (opts.toStory ? 5 : 0);
 
       setState(s => ({
         ...s,
-        profile: { ...s.profile, score: s.profile.score + points },
+        profile: {
+          ...s.profile,
+          score: s.profile.score + points,
+        },
       }));
 
       cloud.bumpScore(points);
@@ -226,6 +314,7 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
           m.id === id ? { ...m, opened: true } : m
         ),
       }));
+
       cloud.openMessage(id);
     },
 
@@ -233,9 +322,12 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
       setState(s => ({
         ...s,
         friends: s.friends.map(f =>
-          f.id === id ? { ...f, unread: 0, newSnap: false } : f
+          f.id === id
+            ? { ...f, unread: 0, newSnap: false }
+            : f
         ),
       }));
+
       cloud.markRead(id);
     },
 
@@ -249,25 +341,35 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
     },
 
     setLastSnap: image => {
-      setState(s => ({ ...s, lastSnap: image }));
+      setState(s => ({
+        ...s,
+        lastSnap: image,
+      }));
     },
 
     updateSettings: p => {
       setState(s => ({
         ...s,
-        settings: { ...s.settings, ...p },
+        settings: {
+          ...s.settings,
+          ...p,
+        },
       }));
     },
 
     updateProfile: p => {
       setState(s => ({
         ...s,
-        profile: { ...s.profile, ...p },
+        profile: {
+          ...s.profile,
+          ...p,
+        },
       }));
     },
 
     reset: () => {
       storage.remove('state');
+
       setState(s => ({
         ...s,
         friends: [],
@@ -285,19 +387,38 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
 
     blockUser: async id => {
       await cloud.block(id);
+
       setState(s => ({
         ...s,
         blocked: [...s.blocked, id],
         friends: s.friends.filter(f => f.id !== id),
-        messages: s.messages.filter(m => m.friendId !== id),
+        messages: s.messages.filter(
+          m => m.friendId !== id
+        ),
       }));
+
       flash('Nutzer blockiert.');
     },
 
-    reportUser: async (friendId, reason, details, m) => {
-      return cloud.report(me.id, friendId, reason, details, m);
+    reportUser: async (
+      friendId,
+      reason,
+      details,
+      m
+    ) => {
+      return cloud.report(
+        me.id,
+        friendId,
+        reason,
+        details,
+        m
+      );
     },
   };
 
-  return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={store}>
+      {children}
+    </Ctx.Provider>
+  );
 }
