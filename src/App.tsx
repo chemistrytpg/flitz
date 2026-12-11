@@ -1,7 +1,3 @@
-
-### `src/App.tsx
-
-```tsx
 import { useRef, useState } from 'react';
 import { Camera, MessageCircle, Users, Zap, type LucideIcon } from 'lucide-react';
 import { AuthProvider, useAuth } from './auth';
