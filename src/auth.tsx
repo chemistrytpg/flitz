@@ -27,7 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = await sb.from('profiles').select('*').eq('id', id).maybeSingle();
     if (!data) { await sb.auth.signOut(); setNotice('Für dieses Konto gibt es noch kein Profil in der Datenbank.'); setMe(null); return; }
     if (data.banned) { await sb.auth.signOut(); setNotice('Dein Konto wurde gesperrt.'); setMe(null); return; }
-    setMe({ id: data.id, username: data.username, displayName: data.display_name || data.username, emoji: data.emoji, role: data.role, banned: false, score: data.score });
+    setMe({ id: data.id, username: data.username, displayName: data.display_name || data.username, emoji: data.emoji, avatarUrl: data.avatar_url ?? null, role: data.role, banned: false, score: data.score });
   };
   useEffect(() => {
     if (!cloudEnabled) return;
