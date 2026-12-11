@@ -10,14 +10,17 @@ export default function AuthScreen() {
   const [user, setUser] = useState('');
   const [rules, setRules] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ t: 'err' | 'ok'; s: string } | null>(notice ? { t: 'err', s: notice } : null);
+  const [msg, setMsg] = useState<{ t: 'err' | 'ok'; s: string } | null>(null);
+  const shown = msg ?? (notice ? { t: 'err' as const, s: notice } : null);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setMsg(null);
     if (mode === 'up' && !rules) { setMsg({ t: 'err', s: 'Bitte stimme den Community-Regeln zu.' }); return; }
     setBusy(true);
+    try {
     if (mode === 'in') { const err = await signIn(email.trim(), pw); if (err) setMsg({ t: 'err', s: err }); }
     else { const r = await signUp(email.trim(), pw, user); if (r.error) setMsg({ t: 'err', s: r.error }); else if (r.info) setMsg({ t: 'ok', s: r.info }); }
+    } catch { setMsg({ t: 'err', s: 'Keine Verbindung zum Server. Prüfe die Supabase-Einstellungen.' }); }
     setBusy(false);
   };
   const input = 'w-full rounded-2xl bg-white px-4 py-3 text-[15px] shadow-sm outline-none ring-2 ring-transparent focus:ring-neutral-900';
@@ -44,8 +47,8 @@ export default function AuthScreen() {
               <span>Ich stimme den Community-Regeln zu: kein Mobbing, keine Belästigung, keine rechtswidrigen oder anstößigen Inhalte. Verstöße können zur Sperrung führen.</span>
             </label>
           )}
-          {msg && <p role="alert" className={`rounded-xl px-3 py-2 text-sm font-semibold ${msg.t === 'err' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-800'}`}>{msg.s}</p>}
-          <button disabled={busy} className="w-full rounded-full bg-neutral-900 py-3.5 font-extrabold text-snap transition active:scale-95 disabled:opacity-50">{busy ? 'Bitte warten …' : mode === 'in' ? 'Anmelden' : 'Konto erstellen'}</button>
+          {shown && <p role="alert" className={`rounded-xl px-3 py-2 text-sm font-semibold ${shown.t === 'err' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-800'}`}>{shown.s}</p>}
+          <button disabled={busy} className="w-full rounded-full bg-neutral-900 py-3.5 font-extrabold text-snap transition active:scale-95 disabled:opacity-50">{busy ? 'Bitte warten …' : mode === 'in' ? 'Einloggen' : 'Konto erstellen'}</button>
         </form>
         <div className="mb-auto" />
       </div>
