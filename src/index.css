@@ -1,8 +1,21 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-html, body, #root { height: 100%; }
-body { margin: 0; height: 100dvh; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: #e5e7eb; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { scrollbar-width: none; }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+:root { color-scheme: light; --app-bg:#f4f4f8; --panel:#ffffff; --text:#171721; --muted:#777786; --line:rgba(20,20,35,.10); }
+:root[data-theme="dark"] { color-scheme: dark; --app-bg:#0d0d13; --panel:#171720; --text:#f4f4f7; --muted:#a1a1b2; --line:rgba(255,255,255,.10); }
+html, body, #root { height:100%; }
+body { margin:0; height:100dvh; font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; background:var(--app-bg); color:var(--text); overscroll-behavior:none; -webkit-tap-highlight-color:transparent; transition:background .2s,color .2s; }
+.theme-panel { background:var(--panel); color:var(--text); }
+.theme-input { background:color-mix(in srgb,var(--text) 5%,var(--panel)); color:var(--text); border:1px solid var(--line); }
+.auth-shell { background:radial-gradient(ellipse at 15% 10%,rgba(139,92,246,.18),transparent 40%),radial-gradient(ellipse at 90% 90%,rgba(217,70,239,.13),transparent 40%),var(--app-bg); }
+.auth-card { background:var(--panel); color:var(--text); border:1px solid var(--line); }
+.no-scrollbar::-webkit-scrollbar { display:none; }
+.no-scrollbar { scrollbar-width:none; }
+:root[data-theme="dark"] .bg-white { background-color:#171720 !important; }
+:root[data-theme="dark"] .bg-neutral-50 { background-color:#1b1b25 !important; }
+:root[data-theme="dark"] .bg-neutral-100 { background-color:#22222e !important; }
+:root[data-theme="dark"] .text-neutral-900 { color:#f4f4f7 !important; }
+:root[data-theme="dark"] .text-neutral-800, :root[data-theme="dark"] .text-neutral-700 { color:#d0d0dc !important; }
+:root[data-theme="dark"] .border-neutral-200, :root[data-theme="dark"] .border { border-color:var(--line); }
+:root[data-theme="dark"] input:not([type="checkbox"]), :root[data-theme="dark"] textarea { color:#f4f4f7; }
+@media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
