@@ -1,3 +1,7 @@
+
+### `src/App.tsx
+
+```tsx
 import { useRef, useState } from 'react';
 import { Camera, MessageCircle, Users, Zap, type LucideIcon } from 'lucide-react';
 import { AuthProvider, useAuth } from './auth';
@@ -8,6 +12,7 @@ import CameraView from './components/CameraView';
 import ChatList from './components/ChatList';
 import ChatWindow from './components/ChatWindow';
 import ProfileModal from './components/ProfileModal';
+import FriendsModal from './components/FriendsModal';
 import StoriesView from './components/StoriesView';
 import StoryViewer from './components/StoryViewer';
 import { StoreProvider, useStore } from './store';
@@ -25,6 +30,7 @@ function Shell() {
   const [tab, setTab] = useState<Tab>('camera');
   const [chat, setChat] = useState<string | null>(null);
   const [profile, setProfile] = useState(false);
+  const [friends, setFriends] = useState(false);
   const [admin, setAdmin] = useState(false);
   const [viewer, setViewer] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -67,7 +73,8 @@ function Shell() {
 
         {chat && <ChatWindow friendId={chat} onBack={() => setChat(null)} />}
         {viewer && <StoryViewer startAuthor={viewer} onClose={() => setViewer(null)} />}
-        {profile && <ProfileModal onClose={() => setProfile(false)} onAdmin={() => setAdmin(true)} />}
+        {profile && <ProfileModal onClose={() => setProfile(false)} onAdmin={() => setAdmin(true)} onFriends={() => setFriends(true)} />}
+        {friends && <FriendsModal onClose={() => setFriends(false)} />}
         {admin && <AdminPanel onClose={() => setAdmin(false)} />}
         {s.notice && <div role="status" className="absolute inset-x-3 top-3 z-[60] animate-pop rounded-2xl bg-neutral-900/95 px-4 py-3 text-sm font-semibold text-white shadow-lg">{s.notice}</div>}
       </div>
