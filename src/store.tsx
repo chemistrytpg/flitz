@@ -20,6 +20,8 @@ interface Store extends AppState {
   updateEmoji(emoji: string): Promise<string | null>;
   reset(): void;
   searchUsers(q: string): Promise<Friend[]>;
+  pendingRequests: number;
+  reload(): Promise<void>;
   addCloudFriend(f: Friend): Promise<string | null>;
   blockUser(id: string): Promise<void>;
   reportUser(friendId: string, reason: string, details: string, msg?: Message): Promise<string | null>;
@@ -36,15 +38,19 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
   }));
   const [typing] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
+  const [pending, setPending] = useState(0);
   const ref = useRef(state); ref.current = state;
   const active = useRef<string | null>(null);
   const flash = (t: string) => { setNotice(t); window.setTimeout(() => setNotice(null), 3200); };
+  const countPending = () => sb.from('friend_requests').select('id', { count: 'exact', head: true }).eq('receiver_id', me.id).eq('status', 'pending').then(r => setPending(r.count ?? 0));
+  const reload = async () => { const d = await cloud.load(me.id); setState(s => ({ ...s, ...d })); await countPending(); };
 
   useEffect(() => { storage.set('settings', state.settings); }, [state.settings]);
 
   useEffect(() => {
     const load = () => cloud.load(me.id).then(d => setState(s => ({ ...s, ...d })));
     load().catch(() => flash('Daten konnten nicht geladen werden.'));
+    countPending();
     const ch = sb.channel(`inbox-${me.id}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `recipient_id=eq.${me.id}` }, payload => {
       const m = toMessage(payload.new as MsgRow, me.id);
       const from = ref.current.friends.find(f => f.id === m.friendId);
@@ -53,7 +59,10 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
       setState(s => ({ ...s, messages: [...s.messages, m], friends: s.friends.map(f => f.id === m.friendId ? { ...f, unread: !open && m.text ? f.unread + 1 : f.unread, newSnap: !open && !!m.snap ? true : f.newSnap } : f) }));
       if (ref.current.settings.sound) beep();
       if (!open && ref.current.settings.notifications) flash(`${from.name}: ${m.text ?? 'Neuer Snap'}`);
-    }).subscribe();
+    })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friend_requests', filter: `receiver_id=eq.${me.id}` }, () => { countPending(); flash('Neue Freundschaftsanfrage'); })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'friend_requests', filter: `sender_id=eq.${me.id}` }, p => { if ((p.new as { status?: string }).status === 'accepted') { load(); flash('Deine Freundschaftsanfrage wurde angenommen'); } })
+      .subscribe();
     return () => { sb.removeChannel(ch); };
   }, [me.id]);
 
@@ -112,6 +121,8 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
       return null;
     },
     reset: () => { storage.remove('state'); setState(s => ({ ...s, friends: [], suggestions: [], messages: [], stories: [], blocked: [], lastSnap: null })); },
+    pendingRequests: pending,
+    reload,
     searchUsers: q => cloud.search(q, me.id),
     addCloudFriend: async f => cloud.addFriend(f.id),
     blockUser: async id => {
