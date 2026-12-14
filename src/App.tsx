@@ -1,4 +1,3 @@
-
 import { useRef, useState } from 'react';
 import { Camera, MessageCircle, Users, Zap, type LucideIcon } from 'lucide-react';
 import { AuthProvider, useAuth } from './auth';
@@ -47,7 +46,7 @@ function Shell() {
   const unread = s.friends.reduce(
     (a, f) => a + f.unread + (f.newSnap ? 1 : 0),
     0
-  );
+  ) + s.pendingRequests;
 
   const go = (d: number) => {
     setTab(NAV[Math.min(2, Math.max(0, idx + d))].id);
@@ -78,7 +77,7 @@ function Shell() {
           }}
         >
           <section className="h-full w-1/3 pb-16 pt-14">
-            <ChatList onOpen={setChat} />
+            <ChatList onOpen={setChat} onFriends={() => setFriends(true)} />
           </section>
 
           <section className="h-full w-1/3">
@@ -106,7 +105,7 @@ function Shell() {
             <button
               onClick={() => setProfile(true)}
               aria-label="Profil öffnen"
-              className="rounded-full ring-2 ring-white/70"
+              className="relative rounded-full ring-2 ring-white/70"
             >
               <Avatar
                 f={{
@@ -115,6 +114,7 @@ function Shell() {
                 }}
                 size={36}
               />
+              {s.pendingRequests > 0 && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-red-500" />}
             </button>
 
             <h1 className="text-lg font-extrabold">{TITLES[tab]}</h1>
