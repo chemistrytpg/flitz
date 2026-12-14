@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Bell, Camera, LogOut, Moon, RotateCcw, ShieldCheck, Sun, Volume2, X, Zap, Users, Trash2, Monitor, Check } from 'lucide-react';
 import Avatar from './Avatar';
+import { LegalModal, type Doc } from './Legal';
 import { useAuth } from '../auth';
 import { useStore } from '../store';
 import Snapcode from './Snapcode';
@@ -12,6 +13,7 @@ export default function ProfileModal({ onClose, onAdmin, onFriends }: { onClose:
   const { signOut, deleteAccount } = useAuth();
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('flitz-theme') as Theme) || 'system');
   const [deleting, setDeleting] = useState(false);
+  const [legal, setLegal] = useState<Doc | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarMessage, setAvatarMessage] = useState('');
   const avatarChoices = ['😎','🦊','🐼','🐸','🦁','🐙','🦄','🐧','🐯','🦉','🐳','👾','🤖','🐻','🐨','🐱','🐲','👻','🦋','⭐'];
@@ -45,6 +47,8 @@ export default function ProfileModal({ onClose, onAdmin, onFriends }: { onClose:
         {me?.role === 'admin' && <button onClick={() => { onClose(); onAdmin(); }} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-neutral-900 py-3 font-bold text-white"><ShieldCheck className="h-4 w-4"/>Moderation öffnen</button>}
         {cloud ? <><button onClick={() => { onClose(); void signOut(); }} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--line)] py-3 font-bold"><LogOut className="h-4 w-4"/>Abmelden</button><button disabled={deleting} onClick={() => void removeAccount()} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-red-500/30 py-3 font-bold text-red-500 disabled:opacity-50"><Trash2 className="h-4 w-4"/>{deleting ? 'Konto wird gelöscht …' : 'Konto dauerhaft löschen'}</button></>
           : <button onClick={() => { if (confirm('Alle Demo-Daten zurücksetzen?')) { reset(); onClose(); } }} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--line)] py-3 font-bold text-red-500"><RotateCcw className="h-4 w-4"/>Demo-Daten zurücksetzen</button>}
+        <nav className="flex justify-center gap-4 pb-1 text-xs font-semibold text-[var(--muted)]">{(['datenschutz', 'bedingungen', 'impressum'] as Doc[]).map(d => <button key={d} onClick={() => setLegal(d)} className="underline">{d === 'datenschutz' ? 'Datenschutz' : d === 'bedingungen' ? 'Bedingungen' : 'Impressum'}</button>)}</nav>
+        {legal && <LegalModal initial={legal} onClose={() => setLegal(null)} />}
       </div>
     </div>
   </div>;
