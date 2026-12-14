@@ -5,8 +5,8 @@ import { useStore } from '../store';
 import type { Friend } from '../types';
 import Avatar from './Avatar';
 
-export default function ChatList({ onOpen }: { onOpen: (id: string) => void }) {
-  const { friends, messages, cloud, searchUsers, addCloudFriend } = useStore();
+export default function ChatList({ onOpen, onFriends }: { onOpen: (id: string) => void; onFriends: () => void }) {
+  const { friends, messages, cloud, searchUsers, addCloudFriend, pendingRequests } = useStore();
   const [q, setQ] = useState('');
   const [found, setFound] = useState<Friend[]>([]);
   const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null);
@@ -20,7 +20,7 @@ export default function ChatList({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <div className="no-scrollbar h-full overflow-y-auto bg-white">
       <div className="sticky top-0 z-10 bg-white/95 px-4 pb-3 pt-4 backdrop-blur-xl">
-        <div className="mb-3 flex items-center justify-between"><div><p className="text-[11px] font-black uppercase tracking-[.22em] text-violet-500">Flitz</p><h1 className="text-2xl font-black tracking-tight text-neutral-900">Chats</h1></div><span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-extrabold text-violet-700">{friends.length} Freunde</span></div>
+        <div className="mb-3 flex items-center justify-between"><div><p className="text-[11px] font-black uppercase tracking-[.22em] text-violet-500">Flitz</p><h1 className="text-2xl font-black tracking-tight text-neutral-900">Chats</h1></div><button onClick={onFriends} className="relative flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1.5 text-xs font-extrabold text-violet-700 transition active:scale-95"><UserPlus className="h-3.5 w-3.5" />{friends.length} Freunde{pendingRequests > 0 && <span aria-label={`${pendingRequests} offene Anfragen`} className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] text-white">{pendingRequests}</span>}</button></div>
         <div className="flex items-center gap-2 rounded-2xl bg-neutral-100 px-4 py-3">
           <Search className="h-4 w-4 text-neutral-400" />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Freunde suchen" aria-label="Freunde suchen" className="w-full bg-transparent text-sm outline-none" />
