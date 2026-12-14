@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     deleteAccount: async () => {
       const { error } = await sb.functions.invoke('delete-account', { body: { confirm: 'DELETE' } });
-      if (error) return de(error.message);
+      if (error) { const fb = await sb.rpc('delete_my_account'); if (fb.error) return de(error.message); }
       await sb.auth.signOut(); setMe(null); return null;
     },
     signOut: async () => { await sb.auth.signOut(); setMe(null); },
