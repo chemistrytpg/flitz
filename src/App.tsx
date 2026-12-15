@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Camera, MessageCircle, Users, Zap, type LucideIcon } from 'lucide-react';
+import { Camera, MessageCircle, Users, Zap, type LucideIcon, Compass } from 'lucide-react';
 import { AuthProvider, useAuth } from './auth';
 import AdminPanel from './components/AdminPanel';
 import AuthScreen from './components/AuthScreen';
@@ -8,23 +8,25 @@ import CameraView from './components/CameraView';
 import ChatList from './components/ChatList';
 import ChatWindow from './components/ChatWindow';
 import ProfileModal from './components/ProfileModal';
-import FriendsModal from './components/FriendsModal';
+import DiscoverView from './components/DiscoverView';
 import StoriesView from './components/StoriesView';
 import StoryViewer from './components/StoryViewer';
 import { StoreProvider, useStore } from './store';
 
-type Tab = 'chat' | 'camera' | 'stories';
+type Tab = 'chat' | 'camera' | 'stories' | 'discover';
 
 const NAV: { id: Tab; icon: LucideIcon; label: string }[] = [
   { id: 'chat', icon: MessageCircle, label: 'Chat' },
   { id: 'camera', icon: Camera, label: 'Kamera' },
   { id: 'stories', icon: Users, label: 'Stories' },
+  { id: 'discover', icon: Compass, label: 'Entdecken' },
 ];
 
 const TITLES: Record<Tab, string> = {
   chat: 'Chat',
   camera: '',
   stories: 'Stories',
+  discover: 'Entdecken',
 };
 
 function Shell() {
@@ -33,7 +35,7 @@ function Shell() {
   const [tab, setTab] = useState<Tab>('camera');
   const [chat, setChat] = useState<string | null>(null);
   const [profile, setProfile] = useState(false);
-  const [friends, setFriends] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(false);
   const [admin, setAdmin] = useState(false);
   const [viewer, setViewer] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -41,7 +43,7 @@ function Shell() {
   const touch = useRef<number | null>(null);
 
   const idx = NAV.findIndex(n => n.id === tab);
-  const dark = tab === 'camera';
+  const dark = tab === 'camera' || tab === 'discover';
 
   const unread = s.friends.reduce(
     (a, f) => a + f.unread + (f.newSnap ? 1 : 0),
@@ -49,7 +51,7 @@ function Shell() {
   ) + s.pendingRequests;
 
   const go = (d: number) => {
-    setTab(NAV[Math.min(2, Math.max(0, idx + d))].id);
+    setTab(NAV[Math.min(NAV.length - 1, Math.max(0, idx + d))].id);
   };
 
   return (
@@ -71,16 +73,16 @@ function Shell() {
         }}
       >
         <div
-          className="flex h-full w-[300%] transition-transform duration-300 ease-out"
+          className="flex h-full w-[400%] transition-transform duration-300 ease-out"
           style={{
-            transform: `translateX(-${(idx * 100) / 3}%)`,
+            transform: `translateX(-${(idx * 100) / 4}%)`,
           }}
         >
-          <section className="h-full w-1/3 pb-16 pt-14">
-            <ChatList onOpen={setChat} onFriends={() => setFriends(true)} />
+          <section className="h-full w-1/4 pb-16 pt-14">
+            <ChatList onOpen={setChat} friendsOpen={friendsOpen} onFriendsToggle={() => setFriendsOpen(o => !o)} />
           </section>
 
-          <section className="h-full w-1/3">
+          <section className="h-full w-1/4">
             <CameraView
               active={tab === 'camera'}
               onSent={() => setTab('chat')}
@@ -88,11 +90,15 @@ function Shell() {
             />
           </section>
 
-          <section className="h-full w-1/3 pb-16 pt-14">
+          <section className="h-full w-1/4 pb-16 pt-14">
             <StoriesView
               onOpen={setViewer}
               onCamera={() => setTab('camera')}
             />
+          </section>
+
+          <section className="h-full w-1/4">
+            <DiscoverView active={tab === 'discover'} onCamera={() => setTab('camera')} />
           </section>
         </div>
 
@@ -108,10 +114,7 @@ function Shell() {
               className="relative rounded-full ring-2 ring-white/70"
             >
               <Avatar
-                f={{
-                  emoji: s.me.emoji ?? '😎',
-                  color: '#FFFC00',
-                }}
+                f={{ emoji: s.profile.emoji, avatarUrl: s.profile.avatarUrl, avatarConfig: s.profile.avatarConfig, color: '#FFFC00', name: s.profile.name }}
                 size={36}
               />
               {s.pendingRequests > 0 && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-red-500" />}
@@ -144,7 +147,7 @@ function Shell() {
                 onClick={() => setTab(id)}
                 aria-label={label}
                 aria-current={tab === id}
-                className={`relative flex flex-col items-center gap-0.5 px-6 py-1 transition ${
+                className={`relative flex flex-col items-center gap-0.5 px-3 py-1 transition ${
                   tab === id ? '' : 'opacity-50'
                 }`}
               >
@@ -186,12 +189,8 @@ function Shell() {
           <ProfileModal
             onClose={() => setProfile(false)}
             onAdmin={() => setAdmin(true)}
-            onFriends={() => setFriends(true)}
+            onFriends={() => { setTab('chat'); setFriendsOpen(true); }}
           />
-        )}
-
-        {friends && (
-          <FriendsModal onClose={() => setFriends(false)} />
         )}
 
         {admin && (
