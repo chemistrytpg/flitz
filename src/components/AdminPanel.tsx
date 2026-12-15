@@ -35,7 +35,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
             {r.snapshot_image && <img src={r.snapshot_image} alt="Gemeldeter Snap" className="h-40 rounded-lg object-cover" />}
             <div className="flex flex-wrap gap-2 pt-1">
               <button disabled={busy === r.id} onClick={() => act(r.id, 'dismiss')} className="flex items-center gap-1 rounded-full bg-neutral-100 px-3 py-1.5 text-sm font-bold"><Check className="h-4 w-4" />Verwerfen</button>
-              {r.message_id && <button disabled={busy === r.id} onClick={() => act(r.id, 'delete_message')} className="flex items-center gap-1 rounded-full bg-orange-100 px-3 py-1.5 text-sm font-bold text-orange-700"><Trash2 className="h-4 w-4" />Nachricht löschen</button>}
+              {(r.message_id || r.discover_id) && <button disabled={busy === r.id} onClick={() => act(r.id, 'delete_message')} className="flex items-center gap-1 rounded-full bg-orange-100 px-3 py-1.5 text-sm font-bold text-orange-700"><Trash2 className="h-4 w-4" />Inhalt löschen</button>}
               <button disabled={busy === r.id} onClick={() => confirm(`@${r.reported?.username} sperren?`) && act(r.id, 'ban')} className="flex items-center gap-1 rounded-full bg-accent-red px-3 py-1.5 text-sm font-bold text-white"><Ban className="h-4 w-4" />Sperren</button>
             </div>
           </article>
