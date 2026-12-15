@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, ImagePlus, Send, SwitchCamera, Type, X, Zap, ZapOff, Smile, CameraOff } from 'lucide-react';
-import { FILTERS, STICKERS } from '../lib/filters';
+import { FILTERS, OVERLAYS, STICKERS } from '../lib/filters';
 import { bake, demoImage } from '../lib/image';
 import SendModal from './SendModal';
 
@@ -23,6 +23,9 @@ export default function CameraView({ active, onSent, onEditing }: Props) {
   const [baked, setBaked] = useState<string | null>(null);
   const [toast, setToast] = useState(false);
   const filter = FILTERS[fi].c;
+  const ovKey = FILTERS[fi].o;
+  const ov = ovKey ? OVERLAYS[ovKey] : null;
+  const ovStyle = ov ? { background: ov.css, mixBlendMode: ov.blend as 'normal' } : undefined;
 
   useEffect(() => { onEditing(!!shot); }, [shot]);
 
@@ -57,9 +60,9 @@ export default function CameraView({ active, onSent, onEditing }: Props) {
     const r = new FileReader(); r.onload = () => setShot(r.result as string); r.readAsDataURL(file);
   };
   const discard = () => { setShot(null); setText(''); setStickers([]); setTextOpen(false); setStickerOpen(false); };
-  const send = async () => setBaked(await bake(shot!, filter, text, stickers));
+  const send = async () => setBaked(await bake(shot!, filter, text, stickers, ovKey));
   const download = async () => {
-    const a = document.createElement('a'); a.href = await bake(shot!, filter, text, stickers); a.download = 'flitz.jpg'; a.click();
+    const a = document.createElement('a'); a.href = await bake(shot!, filter, text, stickers, ovKey); a.download = 'flitz.jpg'; a.click();
   };
 
   const chips = (
@@ -77,6 +80,7 @@ export default function CameraView({ active, onSent, onEditing }: Props) {
       {!shot && (
         <>
           <video ref={videoRef} playsInline muted style={{ filter }} className={`absolute inset-0 h-full w-full object-cover ${facing === 'user' ? '-scale-x-100' : ''} ${live ? '' : 'invisible'}`} />
+          {ov && live && <div className="pointer-events-none absolute inset-0" style={ovStyle} />}
           {!live && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-b from-neutral-800 to-neutral-950 px-10 text-center">
               <CameraOff className="h-12 w-12 text-snap" />
@@ -106,6 +110,7 @@ export default function CameraView({ active, onSent, onEditing }: Props) {
       {shot && (
         <div className="absolute inset-0 z-30 bg-black">
           <img src={shot} alt="Aufnahme" style={{ filter }} className="absolute inset-0 h-full w-full object-cover" />
+          {ov && <div className="pointer-events-none absolute inset-0" style={ovStyle} />}
           {stickers.length > 0 && (
             <div className="absolute inset-x-0 top-[16%] flex -translate-y-1/2 justify-center gap-3 text-5xl">
               {stickers.map((s, i) => <button key={i} aria-label="Sticker entfernen" onClick={() => setStickers(a => a.filter((_, j) => j !== i))}>{s}</button>)}
