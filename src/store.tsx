@@ -3,7 +3,8 @@ import { beep } from './lib/sound';
 import { cloud, toMessage, type MsgRow } from './services/cloud';
 import { storage } from './services/storage';
 import { sb } from './services/supabase';
-import type { AppState, Friend, Me, Message, Profile, Settings, SnapContent, StoryItem } from './types';
+import type { AppState, Friend, Me, Message, Profile, Settings, SnapContent, StoryItem, AvatarConfig } from './types';
+import { squareThumb } from './lib/image';
 
 interface Store extends AppState {
   typing: Record<string, boolean>; notice: string | null; cloud: boolean; me: Me;
@@ -24,7 +25,10 @@ interface Store extends AppState {
   reload(): Promise<void>;
   addCloudFriend(f: Friend): Promise<string | null>;
   blockUser(id: string): Promise<void>;
-  reportUser(friendId: string, reason: string, details: string, msg?: Message): Promise<string | null>;
+  reportUser(friendId: string, reason: string, details: string, msg?: Message, discoverId?: string): Promise<string | null>;
+  updateAvatarConfig(cfg: AvatarConfig): Promise<string | null>;
+  removeAvatarPhoto(): Promise<string | null>;
+  postDiscover(image: string): Promise<string | null>;
 }
 const Ctx = createContext<Store | null>(null);
 export const useStore = () => { const c = useContext(Ctx); if (!c) throw new Error('StoreProvider fehlt'); return c; };
@@ -32,7 +36,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 export function StoreProvider({ me, children }: { me: Me; children: ReactNode }) {
   const [state, setState] = useState<AppState>(() => ({
-    profile: { name: me.displayName, username: me.username, score: me.score, emoji: me.emoji, avatarUrl: me.avatarUrl ?? null },
+    profile: { name: me.displayName, username: me.username, score: me.score, emoji: me.emoji, avatarUrl: me.avatarUrl ?? null, avatarConfig: me.avatarConfig ?? null },
     settings: storage.get('settings', { sound: true, notifications: true }),
     friends: [], suggestions: [], messages: [], stories: [], lastSnap: null, blocked: [],
   }));
@@ -104,9 +108,10 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
     updateAvatar: async file => {
       if (!file.type.startsWith('image/')) return 'Bitte eine Bilddatei auswählen.';
       if (file.size > 5 * 1024 * 1024) return 'Das Bild darf höchstens 5 MB groß sein.';
-      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
-      const path = `${me.id}/avatar-${Date.now()}.${ext}`;
-      const { error: uploadError } = await sb.storage.from('avatar-images').upload(path, file, { upsert: true, contentType: file.type, cacheControl: '3600' });
+      let blob: Blob;
+      try { blob = await squareThumb(file, 512); } catch { return 'Das Bild konnte nicht gelesen werden.'; }
+      const path = `${me.id}/avatar-${Date.now()}.jpg`;
+      const { error: uploadError } = await sb.storage.from('avatar-images').upload(path, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '3600' });
       if (uploadError) return uploadError.message;
       const { data } = sb.storage.from('avatar-images').getPublicUrl(path);
       const { error: updateError } = await sb.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', me.id);
@@ -123,6 +128,17 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
     reset: () => { storage.remove('state'); setState(s => ({ ...s, friends: [], suggestions: [], messages: [], stories: [], blocked: [], lastSnap: null })); },
     pendingRequests: pending,
     reload,
+    updateAvatarConfig: async cfg => {
+      const { error } = await sb.from('profiles').update({ avatar_config: cfg }).eq('id', me.id);
+      if (error) return error.message;
+      setState(s => ({ ...s, profile: { ...s.profile, avatarConfig: cfg } })); return null;
+    },
+    removeAvatarPhoto: async () => {
+      const { error } = await sb.from('profiles').update({ avatar_url: null }).eq('id', me.id);
+      if (error) return error.message;
+      setState(s => ({ ...s, profile: { ...s.profile, avatarUrl: null } })); return null;
+    },
+    postDiscover: image => cloud.discoverPost(me.id, image),
     searchUsers: q => cloud.search(q, me.id),
     addCloudFriend: async f => cloud.addFriend(f.id),
     blockUser: async id => {
@@ -130,8 +146,8 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
       setState(s => ({ ...s, blocked: [...s.blocked, id], friends: s.friends.filter(f => f.id !== id), messages: s.messages.filter(m => m.friendId !== id) }));
       flash('Nutzer blockiert.');
     },
-    reportUser: async (friendId, reason, details, m) => {
-      return cloud.report(me.id, friendId, reason, details, m);
+    reportUser: async (friendId, reason, details, m, discoverId) => {
+      return cloud.report(me.id, friendId, reason, details, m, discoverId);
     },
   };
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
