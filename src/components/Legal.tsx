@@ -19,7 +19,7 @@ const TABS: { id: Doc; label: string }[] = [
 const DOCS: Record<Doc, { h: string; p: string }[]> = {
   datenschutz: [
     { h: 'Verantwortlicher', p: `${LEGAL.operator}, ${LEGAL.address}, ${LEGAL.email}` },
-    { h: 'Welche Daten wir verarbeiten', p: 'Konto: E-Mail-Adresse, Benutzername und Passwort (nur als Hash gespeichert). Inhalte: Nachrichten, Snaps (Bilder), Stories, Freundschaften, Anfragen und Blockierungen. Meldungen: Grund, Beschreibung und eine Kopie des gemeldeten Inhalts. Technische Daten: IP-Adresse und Zeitstempel in den Server-Protokollen der eingesetzten Dienste.' },
+    { h: 'Welche Daten wir verarbeiten', p: 'Konto: E-Mail-Adresse, Benutzername und Passwort (nur als Hash gespeichert). Inhalte: Nachrichten, Snaps (Bilder), Stories, Freundschaften, Anfragen und Blockierungen sowie dein Profilbild oder Charakter. Beiträge in „Entdecken“ (Bild, Likes) sind für alle angemeldeten Nutzer sichtbar. Meldungen: Grund, Beschreibung und eine Kopie des gemeldeten Inhalts. Technische Daten: IP-Adresse und Zeitstempel in den Server-Protokollen der eingesetzten Dienste.' },
     { h: 'Zwecke und Rechtsgrundlagen', p: 'Bereitstellung der App und deines Kontos (Art. 6 Abs. 1 lit. b DSGVO). Sicherheit, Missbrauchsabwehr und Moderation (Art. 6 Abs. 1 lit. f DSGVO).' },
     { h: 'Kamera', p: 'Die Kamera wird nur nach deiner Erlaubnis im Browser genutzt. Aufnahmen bleiben auf deinem Gerät, bis du sie sendest.' },
     { h: 'Dienstleister', p: `Hosting der Webseite: GitHub Pages (GitHub/Microsoft). Datenbank und Anmeldung: Supabase, Standort ${LEGAL.region}. Dabei kann eine Übermittlung in Drittländer stattfinden, in der Regel auf Basis von Standardvertragsklauseln.` },
@@ -31,7 +31,7 @@ const DOCS: Record<Doc, { h: string; p: string }[]> = {
   bedingungen: [
     { h: 'Konto', p: 'Du musst mindestens 16 Jahre alt sein, richtige Angaben machen und deine Zugangsdaten geheim halten.' },
     { h: 'Erlaubte Nutzung', p: 'Nicht erlaubt sind Belästigung, Mobbing und Drohungen, Hass und Hetze, rechtswidrige Inhalte, sexuelle Inhalte (insbesondere mit oder über Minderjährige), Gewaltdarstellungen, Spam und Betrug, das Vortäuschen einer fremden Identität sowie Aufnahmen von Personen ohne deren Zustimmung.' },
-    { h: 'Deine Inhalte', p: 'Du bleibst Inhaber deiner Inhalte und bist für sie verantwortlich. Du erlaubst uns, sie zu speichern und an die von dir gewählten Empfänger zu übertragen.' },
+    { h: 'Deine Inhalte', p: 'Du bleibst Inhaber deiner Inhalte und bist für sie verantwortlich. Du erlaubst uns, sie zu speichern und an die von dir gewählten Empfänger zu übertragen. Beiträge in „Entdecken“ sind für alle angemeldeten Nutzer sichtbar, poste dort nur Inhalte, die du öffentlich zeigen möchtest.' },
     { h: 'Snaps und Screenshots', p: 'Snaps können nach dem Ansehen ausgeblendet werden. Wir können aber nicht verhindern, dass Empfänger Screenshots oder Fotos machen.' },
     { h: 'Melden und Moderation', p: 'Du kannst Nutzer und Nachrichten melden und Nutzer blockieren. Wir prüfen Meldungen und können Inhalte entfernen und Konten sperren. Bei Straftaten können Hinweise an Behörden weitergegeben werden.' },
     { h: 'Haftung', p: 'Die App wird ohne Gewähr bereitgestellt. Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit sowie bei Verletzung von Leben, Körper und Gesundheit. Im Übrigen haften wir nur bei Verletzung wesentlicher Vertragspflichten, begrenzt auf den vorhersehbaren Schaden.' },
