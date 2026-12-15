@@ -5,12 +5,12 @@ import type { Friend, Message } from '../types';
 
 const REASONS = ['Belästigung oder Mobbing', 'Unangemessene Inhalte', 'Spam oder Betrug', 'Gefälschtes Profil', 'Sonstiges'];
 
-export default function ReportModal({ friend, message, onClose }: { friend: Friend; message?: Message; onClose: () => void }) {
+export default function ReportModal({ friend, message, discoverId, onClose }: { friend: Friend; message?: Message; discoverId?: string; onClose: () => void }) {
   const { reportUser } = useStore();
   const [reason, setReason] = useState(REASONS[0]);
   const [details, setDetails] = useState('');
   const [state, setState] = useState<'form' | 'sending' | 'done' | string>('form');
-  const submit = async () => { setState('sending'); const err = await reportUser(friend.id, reason, details.trim(), message); setState(err ?? 'done'); };
+  const submit = async () => { setState('sending'); const err = await reportUser(friend.id, reason, details.trim(), message, discoverId); setState(err ?? 'done'); };
   const failed = state !== 'form' && state !== 'sending' && state !== 'done';
   return (
     <div className="absolute inset-0 z-50 flex animate-fade items-end bg-black/50" onClick={onClose}>
