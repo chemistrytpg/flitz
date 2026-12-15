@@ -1,3 +1,5 @@
+import { OVERLAYS } from './filters';
+
 export function demoImage(): string {
   const c = document.createElement('canvas'); c.width = 720; c.height = 1280;
   const x = c.getContext('2d')!;
@@ -9,13 +11,15 @@ export function demoImage(): string {
   return c.toDataURL('image/jpeg', .85);
 }
 
-export async function bake(src: string, filter: string, text: string, stickers: string[]): Promise<string> {
+export async function bake(src: string, filter: string, text: string, stickers: string[], overlay?: string): Promise<string> {
   const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
   const W = 720, H = 1280;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d')!;
   const s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s;
   x.filter = filter; x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); x.filter = 'none'; // ctx.filter: Chrome/Firefox/Edge
+  const ov = overlay ? OVERLAYS[overlay] : null;
+  if (ov) { x.globalCompositeOperation = ov.blend as GlobalCompositeOperation; ov.draw(x, W, H); x.globalCompositeOperation = 'source-over'; }
   x.textAlign = 'center'; x.textBaseline = 'middle';
   x.font = '88px serif';
   stickers.forEach((e, i) => x.fillText(e, W / 2 + (i - (stickers.length - 1) / 2) * 110, H * .16));
@@ -24,4 +28,15 @@ export async function bake(src: string, filter: string, text: string, stickers: 
     x.fillStyle = '#fff'; x.font = '700 40px system-ui, sans-serif'; x.fillText(text, W / 2, H * .62, W - 60);
   }
   return c.toDataURL('image/jpeg', .8);
+}
+
+export async function squareThumb(file: Blob, size: number): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const s = Math.min(img.width, img.height);
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    c.getContext('2d')!.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+    return await new Promise<Blob>((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('blob'))), 'image/jpeg', 0.85));
+  } finally { URL.revokeObjectURL(url); }
 }
