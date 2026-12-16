@@ -19,11 +19,17 @@ export default function ChatWindow({ friendId, onBack }: { friendId: string; onB
   const [peek, setPeek] = useState<Message | null>(null);
   const [menu, setMenu] = useState(false);
   const [report, setReport] = useState<{ msg?: Message } | null>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const firstScroll = useRef(true);
   const isTyping = s.typing[friendId];
 
   useEffect(() => { s.setActiveChat(friendId); s.markRead(friendId); return () => s.setActiveChat(null); }, [friendId]);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs.length, isTyping]);
+  // Nur die Nachrichtenliste scrollen. scrollIntoView würde auch den äußeren Rahmen verschieben.
+  useEffect(() => {
+    const el = list.current; if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: firstScroll.current ? 'auto' : 'smooth' });
+    firstScroll.current = false;
+  }, [msgs.length, isTyping]);
 
   const submit = () => { const t = text.trim(); if (!t) return; s.sendText(friendId, t); setText(''); };
   const closePeek = () => { if (peek?.ephemeral && peek.from === 'them') s.openSnap(peek.id); setPeek(null); };
@@ -56,7 +62,7 @@ export default function ChatWindow({ friendId, onBack }: { friendId: string; onB
           </div>
         )}
       </header>
-      <div className="no-scrollbar flex-1 space-y-2 overflow-y-auto px-4 py-4">
+      <div ref={list} className="no-scrollbar flex-1 space-y-2 overflow-y-auto px-4 py-4">
         {msgs.map(m => (
           <div key={m.id} className={`flex flex-col ${m.from === 'me' ? 'items-end' : 'items-start'}`}>
             {bubble(m)}
@@ -70,7 +76,6 @@ export default function ChatWindow({ friendId, onBack }: { friendId: string; onB
             {[0, 150, 300].map(d => <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-neutral-400" style={{ animationDelay: `${d}ms` }} />)}
           </div>
         )}
-        <div ref={end} />
       </div>
       <div className="flex items-center gap-2 border-t px-3 py-3">
         <button disabled={!s.lastSnap} onClick={() => s.lastSnap && s.sendSnap([friendId], s.lastSnap, { ephemeral: eph, toStory: false })}
