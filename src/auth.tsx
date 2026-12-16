@@ -51,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data: free, error: checkError } = await sb.rpc('username_available', { u });
       if (checkError) return { error: checkError.message };
       if (free === false) return { error: 'Dieser Benutzername ist schon vergeben.' };
-      const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { username: u } } });
+      const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { username: u }, emailRedirectTo: `${window.location.origin}${window.location.pathname}` } });
       if (error) return { error: de(error.message) };
       return data.session ? {} : { info: 'Fast geschafft: Bestätige deine E-Mail und melde dich danach an.' };
     },
