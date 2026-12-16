@@ -59,7 +59,7 @@ function Shell() {
   return (
     <div className="h-full w-full md:flex md:items-center md:justify-center md:p-6">
       <div
-        className="relative mx-auto h-full w-full overflow-hidden bg-white md:h-[min(860px,100%)] md:w-[420px] md:rounded-[44px] md:border-[10px] md:border-neutral-900 md:shadow-2xl"
+        className="relative mx-auto h-full w-full overflow-hidden overflow-clip bg-white md:h-[min(860px,100%)] md:w-[420px] md:rounded-[44px] md:border-[10px] md:border-neutral-900 md:shadow-2xl"
         onTouchStart={e => {
           touch.current = e.touches[0].clientX;
         }}
