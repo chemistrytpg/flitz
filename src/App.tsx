@@ -9,6 +9,8 @@ import ChatList from './components/ChatList';
 import ChatWindow from './components/ChatWindow';
 import ProfileModal from './components/ProfileModal';
 import DiscoverView from './components/DiscoverView';
+import ErrorBoundary from './components/ErrorBoundary';
+import { CallProvider } from './call';
 import StoriesView from './components/StoriesView';
 import StoryViewer from './components/StoryViewer';
 import { StoreProvider, useStore } from './store';
@@ -78,27 +80,27 @@ function Shell() {
             transform: `translateX(-${(idx * 100) / 4}%)`,
           }}
         >
-          <section className="h-full w-1/4 pb-16 pt-14">
-            <ChatList onOpen={setChat} friendsOpen={friendsOpen} onFriendsToggle={() => setFriendsOpen(o => !o)} />
+          <section className="h-full w-1/4 pb-16 pt-14"><ErrorBoundary compact>
+            <ChatList onOpen={setChat} friendsOpen={friendsOpen} onFriendsToggle={() => setFriendsOpen(o => !o)} /></ErrorBoundary>
           </section>
 
-          <section className="h-full w-1/4">
+          <section className="h-full w-1/4"><ErrorBoundary compact>
             <CameraView
               active={tab === 'camera'}
               onSent={() => setTab('chat')}
               onEditing={setEditing}
-            />
+            /></ErrorBoundary>
           </section>
 
-          <section className="h-full w-1/4 pb-16 pt-14">
+          <section className="h-full w-1/4 pb-16 pt-14"><ErrorBoundary compact>
             <StoriesView
               onOpen={setViewer}
               onCamera={() => setTab('camera')}
-            />
+            /></ErrorBoundary>
           </section>
 
-          <section className="h-full w-1/4">
-            <DiscoverView active={tab === 'discover'} onCamera={() => setTab('camera')} />
+          <section className="h-full w-1/4"><ErrorBoundary compact>
+            <DiscoverView active={tab === 'discover'} onCamera={() => setTab('camera')} /></ErrorBoundary>
           </section>
         </div>
 
@@ -242,9 +244,13 @@ function Gate() {
   }
 
   return (
-    <StoreProvider key={a.me.id} me={a.me}>
-      <Shell />
-    </StoreProvider>
+    <ErrorBoundary>
+      <StoreProvider key={a.me.id} me={a.me}>
+        <CallProvider>
+          <Shell />
+        </CallProvider>
+      </StoreProvider>
+    </ErrorBoundary>
   );
 }
 
