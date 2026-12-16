@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Ban, ChevronLeft, EyeOff, Flag, Flame, Image as ImageIcon, MoreVertical, Send, Square } from 'lucide-react';
+import { Ban, ChevronLeft, EyeOff, Flag, Flame, Image as ImageIcon, MoreVertical, Phone, Send, Square, Video } from 'lucide-react';
+import { useCall } from '../call';
 import { clock } from '../lib/time';
 import { useStore } from '../store';
 import type { Message } from '../types';
@@ -10,6 +11,7 @@ import SnapPeek from './SnapPeek';
 
 export default function ChatWindow({ friendId, onBack }: { friendId: string; onBack: () => void }) {
   const s = useStore();
+  const call = useCall();
   const f = s.friends.find(x => x.id === friendId)!;
   const msgs = s.messages.filter(m => m.friendId === friendId).sort((a, b) => a.ts - b.ts);
   const [text, setText] = useState('');
@@ -44,6 +46,8 @@ export default function ChatWindow({ friendId, onBack }: { friendId: string; onB
         <Avatar f={f} size={40} />
         <div className="min-w-0 flex-1"><div className="truncate font-extrabold">{f.name}</div><div className="text-xs text-neutral-400">@{f.username}</div></div>
         {f.streak > 0 && <span className="flex items-center gap-0.5 text-sm font-extrabold text-orange-500"><Flame className="h-4 w-4 fill-current" />{f.streak}</span>}
+        <button onClick={() => void call.start(f, false)} disabled={call.phase !== 'idle'} aria-label="Sprachanruf" className="rounded-full p-1.5 hover:bg-neutral-100 disabled:opacity-40"><Phone className="h-5 w-5" /></button>
+        <button onClick={() => void call.start(f, true)} disabled={call.phase !== 'idle'} aria-label="Videoanruf" className="rounded-full p-1.5 hover:bg-neutral-100 disabled:opacity-40"><Video className="h-5 w-5" /></button>
         <button onClick={() => setMenu(v => !v)} aria-label="Mehr" className="rounded-full p-1.5 hover:bg-neutral-100"><MoreVertical className="h-5 w-5" /></button>
         {menu && (
           <div className="absolute right-3 top-14 z-10 w-52 animate-pop overflow-hidden rounded-2xl bg-white py-1 shadow-xl ring-1 ring-black/5">
@@ -73,7 +77,7 @@ export default function ChatWindow({ friendId, onBack }: { friendId: string; onB
           aria-label="Letzten Snap senden" title={s.lastSnap ? 'Letzten Snap senden' : 'Noch kein Snap aufgenommen'} className="rounded-full bg-neutral-100 p-2.5 disabled:opacity-40"><ImageIcon className="h-5 w-5" /></button>
         <button onClick={() => setEph(e => !e)} aria-pressed={eph} aria-label="Nach dem Öffnen ausblenden" title="Nach dem Öffnen ausblenden"
           className={`rounded-full p-2.5 ${eph ? 'bg-accent-red text-white' : 'bg-neutral-100'}`}><EyeOff className="h-5 w-5" /></button>
-        <input value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()} placeholder="Nachricht senden" className="min-w-0 flex-1 rounded-full bg-neutral-100 px-4 py-2.5 text-sm outline-none" />
+        <input value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()} placeholder="Nachricht senden" maxLength={2000} enterKeyHint="send" autoComplete="off" className="min-w-0 flex-1 rounded-full bg-neutral-100 px-4 py-2.5 text-sm outline-none" />
         <button onClick={submit} aria-label="Senden" className="rounded-full bg-snap p-2.5"><Send className="h-5 w-5" /></button>
       </div>
       {report && <ReportModal friend={f} message={report.msg} onClose={() => setReport(null)} />}
