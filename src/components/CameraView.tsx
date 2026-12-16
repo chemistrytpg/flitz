@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, ImagePlus, Send, SwitchCamera, Type, X, Zap, ZapOff, Smile, CameraOff } from 'lucide-react';
 import { FILTERS, OVERLAYS, STICKERS } from '../lib/filters';
-import { bake, demoImage } from '../lib/image';
+import { bake, demoImage, fitImage } from '../lib/image';
 import SendModal from './SendModal';
 
 interface Props { active: boolean; onSent: () => void; onEditing: (v: boolean) => void }
@@ -22,6 +22,7 @@ export default function CameraView({ active, onSent, onEditing }: Props) {
   const [stickers, setStickers] = useState<string[]>([]);
   const [baked, setBaked] = useState<string | null>(null);
   const [toast, setToast] = useState(false);
+  const [camErr, setCamErr] = useState<string | null>(null);
   const filter = FILTERS[fi].c;
   const ovKey = FILTERS[fi].o;
   const ov = ovKey ? OVERLAYS[ovKey] : null;
@@ -49,20 +50,23 @@ export default function CameraView({ active, onSent, onEditing }: Props) {
     if (flash) { setFlashAnim(true); setTimeout(() => setFlashAnim(false), 220); }
     const v = videoRef.current;
     if (!live || !v || !v.videoWidth) { setShot(demoImage()); return; }
-    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
-    const x = c.getContext('2d')!;
-    if (facing === 'user') { x.translate(c.width, 0); x.scale(-1, 1); }
-    x.drawImage(v, 0, 0);
-    setShot(c.toDataURL('image/jpeg', 0.9));
+    try {
+      const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+      const x = c.getContext('2d'); if (!x) throw new Error('canvas');
+      if (facing === 'user') { x.translate(c.width, 0); x.scale(-1, 1); }
+      x.drawImage(v, 0, 0, c.width, c.height);
+      setShot(c.toDataURL('image/jpeg', 0.85));
+    } catch { setCamErr('Die Aufnahme ist fehlgeschlagen. Versuche es erneut oder lade ein Bild hoch.'); }
   };
-  const upload = (file?: File) => {
+  const upload = async (file?: File) => {
     if (!file) return;
-    const r = new FileReader(); r.onload = () => setShot(r.result as string); r.readAsDataURL(file);
+    try { setShot(await fitImage(file, 1280)); } catch { setCamErr('Dieses Bild kann nicht gelesen werden. Nutze JPG oder PNG.'); }
   };
   const discard = () => { setShot(null); setText(''); setStickers([]); setTextOpen(false); setStickerOpen(false); };
-  const send = async () => setBaked(await bake(shot!, filter, text, stickers, ovKey));
+  const send = async () => { try { setBaked(await bake(shot!, filter, text, stickers, ovKey)); } catch { setCamErr('Das Foto konnte nicht verarbeitet werden. Versuche es erneut.'); } };
   const download = async () => {
-    const a = document.createElement('a'); a.href = await bake(shot!, filter, text, stickers, ovKey); a.download = 'flitz.jpg'; a.click();
+    try { const a = document.createElement('a'); a.href = await bake(shot!, filter, text, stickers, ovKey); a.download = 'flitz.jpg'; a.click(); } catch { setCamErr('Speichern fehlgeschlagen.'); }
   };
 
   const chips = (
@@ -143,6 +147,7 @@ export default function CameraView({ active, onSent, onEditing }: Props) {
       )}
       {flashAnim && <div className="pointer-events-none absolute inset-0 z-20 animate-fade bg-white" />}
       {baked && <SendModal image={baked} onClose={() => setBaked(null)} onDone={() => { setBaked(null); discard(); setToast(true); setTimeout(() => setToast(false), 1800); onSent(); }} />}
+      {camErr && <div role="alert" onClick={() => setCamErr(null)} className="absolute inset-x-4 top-16 z-40 rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white shadow-lg">{camErr}</div>}
       {toast && <div className="absolute left-1/2 top-16 z-40 -translate-x-1/2 animate-pop rounded-full bg-snap px-4 py-2 text-sm font-bold text-neutral-900">Gesendet ✓</div>}
     </div>
   );
