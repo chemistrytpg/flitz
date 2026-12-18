@@ -3,13 +3,18 @@ import { beep } from './lib/sound';
 import { cloud, toMessage, type MsgRow } from './services/cloud';
 import { storage } from './services/storage';
 import { sb } from './services/supabase';
-import type { AppState, Friend, Me, Message, Profile, Settings, SnapContent, StoryItem, AvatarConfig } from './types';
+import type { AppState, Friend, Me, Message, Profile, Settings, SnapContent, StoryItem, AvatarConfig, MediaInfo } from './types';
 import { squareThumb } from './lib/image';
 
 interface Store extends AppState {
   typing: Record<string, boolean>; notice: string | null; cloud: boolean; me: Me;
   setActiveChat(id: string | null): void;
   sendText(friendId: string, text: string): void;
+  sendMedia(chatId: string, file: File): Promise<string | null>;
+  createGroup(name: string, memberIds: string[]): Promise<string | null>;
+  leaveGroup(id: string): Promise<string | null>;
+  addGroupMembers(id: string, memberIds: string[]): Promise<string | null>;
+  removeGroupMember(id: string, userId: string): Promise<string | null>;
   sendSnap(friendIds: string[], image: string, opts: { ephemeral: boolean; toStory: boolean }): void;
   openSnap(messageId: string): void;
   markRead(friendId: string): void;
@@ -38,7 +43,7 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
   const [state, setState] = useState<AppState>(() => ({
     profile: { name: me.displayName, username: me.username, score: me.score, emoji: me.emoji, avatarUrl: me.avatarUrl ?? null, avatarConfig: me.avatarConfig ?? null },
     settings: storage.get('settings', { sound: true, notifications: true }),
-    friends: [], suggestions: [], messages: [], stories: [], lastSnap: null, blocked: [],
+    friends: [], groups: [], suggestions: [], messages: [], stories: [], lastSnap: null, blocked: [],
   }));
   const [typing] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
@@ -55,27 +60,34 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
     const load = () => cloud.load(me.id).then(d => setState(s => ({ ...s, ...d })));
     load().catch(() => flash('Daten konnten nicht geladen werden.'));
     countPending();
-    const ch = sb.channel(`inbox-${me.id}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `recipient_id=eq.${me.id}` }, payload => {
-      const m = toMessage(payload.new as MsgRow, me.id);
-      const from = ref.current.friends.find(f => f.id === m.friendId);
+    const ch = sb.channel(`inbox-${me.id}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+      const row = payload.new as MsgRow;
+      if (row.sender_id === me.id) return;
+      const m = toMessage(row, me.id);
+      const grp = ref.current.groups.find(g => g.id === m.friendId);
+      const from = grp ?? ref.current.friends.find(f => f.id === m.friendId);
       if (!from) { load(); return; }
       const open = active.current === m.friendId;
-      setState(s => ({ ...s, messages: [...s.messages, m], friends: s.friends.map(f => f.id === m.friendId ? { ...f, unread: !open && m.text ? f.unread + 1 : f.unread, newSnap: !open && !!m.snap ? true : f.newSnap } : f) }));
+      setState(s => ({ ...s, messages: [...s.messages, m],
+        groups: grp && !open ? s.groups.map(g => g.id === grp.id ? { ...g, unread: (g.unread ?? 0) + 1 } : g) : s.groups,
+        friends: grp ? s.friends : s.friends.map(f => f.id === m.friendId ? { ...f, unread: !open && m.text ? f.unread + 1 : f.unread, newSnap: !open && !!m.snap ? true : f.newSnap } : f) }));
       if (ref.current.settings.sound) beep();
-      if (!open && ref.current.settings.notifications) flash(`${from.name}: ${m.text ?? 'Neuer Snap'}`);
+      if (!open && ref.current.settings.notifications) flash(`${from.name}: ${m.text ?? (m.media ? `📎 ${m.media.name}` : 'Neuer Snap')}`);
     })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friend_requests', filter: `receiver_id=eq.${me.id}` }, () => { countPending(); flash('Neue Freundschaftsanfrage'); })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'friend_requests', filter: `sender_id=eq.${me.id}` }, p => { if ((p.new as { status?: string }).status === 'accepted') { load(); flash('Deine Freundschaftsanfrage wurde angenommen'); } })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_group_members', filter: `user_id=eq.${me.id}` }, () => { load(); flash('Du wurdest zu einer Gruppe hinzugefügt'); })
       .subscribe();
     return () => { sb.removeChannel(ch); };
   }, [me.id]);
 
 
-  const pushCloud = (friendId: string, p: { text?: string; image?: string; ephemeral?: boolean }) => {
+  const pushCloud = (chatId: string, p: { text?: string; image?: string; ephemeral?: boolean; media?: MediaInfo }) => {
     const tmp = uid();
-    const local: Message = { id: tmp, friendId, from: 'me', ts: Date.now(), text: p.text, snap: p.image ? { image: p.image, bg: '#111' } : undefined, ephemeral: p.ephemeral, opened: false };
+    const group = ref.current.groups.some(g => g.id === chatId);
+    const local: Message = { id: tmp, friendId: chatId, from: 'me', senderId: me.id, ts: Date.now(), text: p.text, media: p.media, snap: p.image ? { image: p.image, bg: '#111' } : undefined, ephemeral: p.ephemeral, opened: false };
     setState(s => ({ ...s, messages: [...s.messages, local] }));
-    cloud.send(me.id, friendId, p).then(r => {
+    cloud.send(me.id, chatId, p, group).then(r => {
       if (typeof r === 'string') { setState(s => ({ ...s, messages: s.messages.filter(m => m.id !== tmp) })); flash(r); }
       else setState(s => ({ ...s, messages: s.messages.map(m => (m.id === tmp ? { ...m, id: r.id } : m)) }));
     });
@@ -85,6 +97,19 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
     ...state, typing, notice, cloud: true, me,
     setActiveChat: id => { active.current = id; },
     sendText: (friendId, text) => pushCloud(friendId, { text }),
+    sendMedia: async (chatId, file) => {
+      const up = await cloud.uploadMedia(me.id, file);
+      if (typeof up === 'string') return up;
+      pushCloud(chatId, { media: up }); return null;
+    },
+    createGroup: async (name, ids) => { const e = await cloud.createGroup(name, ids); if (!e) await reload(); return e; },
+    addGroupMembers: async (id, ids) => { const e = await cloud.addGroupMembers(id, ids); if (!e) await reload(); return e; },
+    removeGroupMember: async (id, userId) => { const e = await cloud.removeGroupMember(id, userId); if (!e) await reload(); return e; },
+    leaveGroup: async id => {
+      const e = await cloud.leaveGroup(id);
+      if (!e) setState(s => ({ ...s, groups: s.groups.filter(g => g.id !== id), messages: s.messages.filter(m => m.friendId !== id) }));
+      return e;
+    },
     sendSnap: (ids, image, opts) => {
       const snap: SnapContent = { image, bg: '#111' };
       if (opts.toStory) {
@@ -100,7 +125,10 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
       cloud.bumpScore(points);
     },
     openSnap: id => { setState(s => ({ ...s, messages: s.messages.map(m => (m.id === id ? { ...m, opened: true } : m)) })); cloud.openMessage(id); },
-    markRead: id => { setState(s => ({ ...s, friends: s.friends.map(f => (f.id === id ? { ...f, unread: 0, newSnap: false } : f)) })); cloud.markRead(id); },
+    markRead: id => {
+      if (ref.current.groups.some(g => g.id === id)) { setState(s => ({ ...s, groups: s.groups.map(g => (g.id === id ? { ...g, unread: 0 } : g)) })); return; }
+      setState(s => ({ ...s, friends: s.friends.map(f => (f.id === id ? { ...f, unread: 0, newSnap: false } : f)) })); cloud.markRead(id);
+    },
     markStorySeen: id => setState(s => ({ ...s, stories: s.stories.map(x => (x.authorId === id ? { ...x, seen: true } : x)) })),
     setLastSnap: image => setState(s => ({ ...s, lastSnap: image })),
     updateSettings: p => setState(s => ({ ...s, settings: { ...s.settings, ...p } })),
@@ -125,7 +153,7 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
       setState(s => ({ ...s, profile: { ...s.profile, emoji } }));
       return null;
     },
-    reset: () => { storage.remove('state'); setState(s => ({ ...s, friends: [], suggestions: [], messages: [], stories: [], blocked: [], lastSnap: null })); },
+    reset: () => { storage.remove('state'); setState(s => ({ ...s, friends: [], suggestions: [], messages: [], stories: [], blocked: [], groups: [], lastSnap: null })); },
     pendingRequests: pending,
     reload,
     updateAvatarConfig: async cfg => {
