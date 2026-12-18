@@ -10,6 +10,7 @@ interface Auth {
   updatePassword(password: string): Promise<string | null>;
   deleteAccount(): Promise<string | null>;
   signOut(): Promise<void>;
+  notify(text: string): void;
 }
 const Ctx = createContext<Auth | null>(null);
 export const useAuth = () => { const c = useContext(Ctx); if (!c) throw new Error('AuthProvider fehlt'); return c; };
@@ -24,9 +25,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [recovery, setRecovery] = useState(false);
   const recoveryRef = useRef(false);
   const loadMe = async (id: string) => {
-    const { data } = await sb.from('profiles').select('*').eq('id', id).maybeSingle();
+    let { data } = await sb.from('profiles').select('*').eq('id', id).maybeSingle();
     if (!data) { await sb.auth.signOut(); setNotice('Für dieses Konto gibt es noch kein Profil in der Datenbank.'); setMe(null); return; }
-    if (data.banned) { await sb.auth.signOut(); setNotice('Dein Konto wurde gesperrt.'); setMe(null); return; }
+    if (data.banned) {
+      await sb.rpc('refresh_ban'); // läuft die Sperre nur zeitlich begrenzt, wird sie hier aufgehoben
+      const again = await sb.from('profiles').select('*').eq('id', id).maybeSingle();
+      if (again.data) data = again.data;
+    }
+    if (data.banned) {
+      const info = await sb.rpc('my_ban_info');
+      const b = ((info.data ?? []) as { reason: string | null; ban_until: string | null }[])[0];
+      await sb.auth.signOut();
+      setNotice(`Dein Konto ist ${b?.ban_until ? `bis ${new Date(b.ban_until).toLocaleString('de-DE')}` : 'dauerhaft'} gesperrt.${b?.reason ? ` Grund: ${b.reason}` : ''}`);
+      setMe(null); return;
+    }
     setMe({ id: data.id, username: data.username, displayName: data.display_name || data.username, emoji: data.emoji, avatarUrl: data.avatar_url ?? null, avatarConfig: data.avatar_config ?? null, role: data.role, banned: false, score: data.score });
   };
   useEffect(() => {
@@ -70,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) { const fb = await sb.rpc('delete_my_account'); if (fb.error) return de(error.message); }
       await sb.auth.signOut(); setMe(null); return null;
     },
+    notify: (t: string) => setNotice(t),
     signOut: async () => { await sb.auth.signOut(); setMe(null); },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
