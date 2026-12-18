@@ -11,6 +11,7 @@ import ProfileModal from './components/ProfileModal';
 import DiscoverView from './components/DiscoverView';
 import ErrorBoundary from './components/ErrorBoundary';
 import { CallProvider } from './call';
+import ModerationWatcher from './components/ModerationWatcher';
 import StoriesView from './components/StoriesView';
 import StoryViewer from './components/StoryViewer';
 import { StoreProvider, useStore } from './store';
@@ -50,7 +51,7 @@ function Shell() {
   const unread = s.friends.reduce(
     (a, f) => a + f.unread + (f.newSnap ? 1 : 0),
     0
-  ) + s.pendingRequests;
+  ) + s.pendingRequests + s.groups.reduce((a, g) => a + (g.unread ?? 0), 0);
 
   const go = (d: number) => {
     setTab(NAV[Math.min(NAV.length - 1, Math.max(0, idx + d))].id);
@@ -247,6 +248,7 @@ function Gate() {
     <ErrorBoundary>
       <StoreProvider key={a.me.id} me={a.me}>
         <CallProvider>
+          <ModerationWatcher />
           <Shell />
         </CallProvider>
       </StoreProvider>
