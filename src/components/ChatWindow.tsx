@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Ban, ChevronLeft, EyeOff, Flag, Flame, Image as ImageIcon, MoreVertical, Paperclip, Phone, Send, Square, Users, Video } from 'lucide-react';
+import { Ban, ChevronLeft, Copy, EyeOff, Flag, Flame, Image as ImageIcon, MoreHorizontal, MoreVertical, Paperclip, Phone, Send, Square, Trash2, Users, Video } from 'lucide-react';
 import { useCall } from '../call';
 import { clock } from '../lib/time';
 import { useStore } from '../store';
@@ -24,6 +24,7 @@ export default function ChatWindow({ friendId, onBack }: { friendId: string; onB
   const [info, setInfo] = useState(false);
   const [report, setReport] = useState<{ msg?: Message; target: Friend } | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [sel, setSel] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -50,6 +51,12 @@ export default function ChatWindow({ friendId, onBack }: { friendId: string; onB
     setUploading(false); if (e) setErr(e);
   };
 
+  const sent = (m: Message) => /^[0-9a-f-]{36}$/i.test(m.id);
+  const remove = async (m: Message, scope: 'all' | 'me') => {
+    setSel(null);
+    if (scope === 'all' && !confirm('Nachricht für alle löschen? Das kann nicht rückgängig gemacht werden.')) return;
+    const e = await s.deleteMessage(m.id, scope); if (e) setErr(e);
+  };
   const bubble = (m: Message) => {
     const mine = m.from === 'me';
     if (m.media) return <MediaBubble media={m.media} />;
@@ -99,8 +106,16 @@ export default function ChatWindow({ friendId, onBack }: { friendId: string; onB
               {group && m.from === 'them' && <span className="mb-0.5 text-[11px] font-bold text-violet-500">{a?.name ?? 'Unbekannt'}</span>}
               {bubble(m)}
               <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-neutral-400">{clock(m.ts)}
-                {m.from === 'them' && a && <button onClick={() => setReport({ msg: m, target: a })} aria-label="Nachricht melden" className="rounded p-0.5 hover:text-accent-red"><Flag className="h-3 w-3" /></button>}
+                {sent(m) && <button onClick={() => setSel(sel === m.id ? null : m.id)} aria-label="Nachrichtenoptionen" aria-expanded={sel === m.id} className="rounded p-0.5 hover:text-violet-500"><MoreHorizontal className="h-3.5 w-3.5" /></button>}
               </span>
+              {sel === m.id && (
+                <div role="menu" className="mt-1 flex flex-wrap gap-1.5 text-xs font-bold">
+                  {m.text && <button role="menuitem" onClick={() => { void navigator.clipboard?.writeText(m.text!); setSel(null); }} className="flex items-center gap-1 rounded-full bg-neutral-100 px-3 py-1.5"><Copy className="h-3.5 w-3.5" />Kopieren</button>}
+                  {m.from === 'me' && <button role="menuitem" onClick={() => void remove(m, 'all')} className="flex items-center gap-1 rounded-full bg-red-500/10 px-3 py-1.5 text-red-500"><Trash2 className="h-3.5 w-3.5" />Für alle löschen</button>}
+                  <button role="menuitem" onClick={() => void remove(m, 'me')} className="flex items-center gap-1 rounded-full bg-neutral-100 px-3 py-1.5"><EyeOff className="h-3.5 w-3.5" />Für mich ausblenden</button>
+                  {m.from === 'them' && a && <button role="menuitem" onClick={() => { setSel(null); setReport({ msg: m, target: a }); }} className="flex items-center gap-1 rounded-full bg-neutral-100 px-3 py-1.5"><Flag className="h-3.5 w-3.5" />Melden</button>}
+                </div>
+              )}
             </div>
           );
         })}
@@ -128,7 +143,7 @@ export default function ChatWindow({ friendId, onBack }: { friendId: string; onB
         <button onClick={submit} aria-label="Senden" className="rounded-full bg-snap p-2.5"><Send className="h-5 w-5" /></button>
       </div>
       {report && <ReportModal friend={report.target} message={report.msg} onClose={() => setReport(null)} />}
-      {peek?.snap && <SnapPeek snap={peek.snap} seconds={peek.ephemeral && peek.from === 'them' ? 6 : null} onClose={closePeek} />}
+      {peek?.snap && <SnapPeek snap={peek.snap} seconds={peek.ephemeral && peek.from === 'them' ? 6 : null} onClose={closePeek} allowSave={peek.from === 'me' || !peek.ephemeral} />}
       {info && group && <GroupModal group={group} onClose={() => setInfo(false)} onLeft={onBack} />}
     </div>
   );
