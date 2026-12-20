@@ -11,6 +11,8 @@ interface Store extends AppState {
   setActiveChat(id: string | null): void;
   sendText(friendId: string, text: string): void;
   sendMedia(chatId: string, file: File): Promise<string | null>;
+  deleteMessage(id: string, scope: 'all' | 'me'): Promise<string | null>;
+  saveMemory(image: string): Promise<string | null>;
   createGroup(name: string, memberIds: string[]): Promise<string | null>;
   leaveGroup(id: string): Promise<string | null>;
   addGroupMembers(id: string, memberIds: string[]): Promise<string | null>;
@@ -74,6 +76,7 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
       if (ref.current.settings.sound) beep();
       if (!open && ref.current.settings.notifications) flash(`${from.name}: ${m.text ?? (m.media ? `📎 ${m.media.name}` : 'Neuer Snap')}`);
     })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, p => { const id = (p.old as { id?: string }).id; if (id) setState(s => ({ ...s, messages: s.messages.filter(m => m.id !== id) })); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friend_requests', filter: `receiver_id=eq.${me.id}` }, () => { countPending(); flash('Neue Freundschaftsanfrage'); })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'friend_requests', filter: `sender_id=eq.${me.id}` }, p => { if ((p.new as { status?: string }).status === 'accepted') { load(); flash('Deine Freundschaftsanfrage wurde angenommen'); } })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_group_members', filter: `user_id=eq.${me.id}` }, () => { load(); flash('Du wurdest zu einer Gruppe hinzugefügt'); })
@@ -97,6 +100,14 @@ export function StoreProvider({ me, children }: { me: Me; children: ReactNode })
     ...state, typing, notice, cloud: true, me,
     setActiveChat: id => { active.current = id; },
     sendText: (friendId, text) => pushCloud(friendId, { text }),
+    deleteMessage: async (id, scope) => {
+      const m = ref.current.messages.find(x => x.id === id); if (!m) return null;
+      setState(s => ({ ...s, messages: s.messages.filter(x => x.id !== id) }));
+      const e = scope === 'all' ? await cloud.deleteMessage(id, m.media?.path) : await cloud.hideMessage(me.id, id);
+      if (e) { setState(s => ({ ...s, messages: [...s.messages, m] })); return 'Löschen nicht möglich. Wurde die Datenbank-Migration ausgeführt?'; }
+      return null;
+    },
+    saveMemory: image => cloud.saveMemory(me.id, image),
     sendMedia: async (chatId, file) => {
       const up = await cloud.uploadMedia(me.id, file);
       if (typeof up === 'string') return up;
