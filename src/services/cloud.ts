@@ -6,6 +6,7 @@ export interface MsgRow { id: string; sender_id: string; recipient_id: string | 
 export interface P { id: string; username: string; display_name: string | null; emoji: string; avatar_url?: string | null; avatar_config?: AvatarConfig | null }
 export interface AdminUser { id: string; username: string; display_name: string | null; emoji: string; avatar_url: string | null; avatar_config: AvatarConfig | null; role: string; banned: boolean; banned_until: string | null; warnings: number; created_at: string }
 export interface ModLog { created_at: string; action: string; reason: string | null; admin_name: string | null; target_name: string | null; ban_until: string | null }
+export interface MemoryItem { id: string; path: string; ts: number; url: string }
 export interface ReportRow {
   id: string; reason: string; details: string | null; snapshot_text: string | null; snapshot_image: string | null; message_id: string | null; discover_id: string | null; snapshot_media: string | null; reported_id: string;
   created_at: string; reporter: { username: string } | null; reported: { username: string; banned: boolean } | null;
@@ -26,15 +27,17 @@ const msg = (e: { message: string } | null) => (e ? e.message : null);
 
 export const cloud = {
   async load(me: string) {
-    const [fr, bl, ms, st, gr] = await Promise.all([
+    const [fr, bl, ms, st, gr, hd] = await Promise.all([
       sb.from('friendships').select('friend:profiles!friend_id(id,username,display_name,emoji,avatar_url,avatar_config)').eq('user_id', me),
       sb.from('blocks').select('blocked_id').eq('blocker_id', me),
       sb.from('messages').select('*').order('created_at', { ascending: false }).limit(300),
       sb.from('stories').select('*').gte('created_at', new Date(Date.now() - 864e5).toISOString()).order('created_at', { ascending: true }),
       sb.from('chat_groups').select('id,name,created_by,members:chat_group_members(user_id,role,profile:profiles!user_id(id,username,display_name,emoji,avatar_url,avatar_config))'),
+      sb.from('message_hides').select('message_id').eq('user_id', me),
     ]);
     if (fr.error) throw fr.error;
-    const rows = ((ms.data ?? []) as MsgRow[]).reverse();
+    const hidden = new Set(((hd.data ?? []) as { message_id: string }[]).map(x => x.message_id));
+    const rows = ((ms.data ?? []) as MsgRow[]).reverse().filter(r => !hidden.has(r.id));
     const messages = rows.map(r => toMessage(r, me));
     const friends = ((fr.data ?? []) as unknown as { friend: P }[]).map(x => {
       const f = toFriend(x.friend);
@@ -72,6 +75,36 @@ export const cloud = {
     const { error } = await sb.storage.from('chat-media').upload(path, body, { contentType: body === file ? t : 'image/jpeg', cacheControl: '3600' });
     if (error) return error.message;
     return { path, type, name: file.name.slice(0, 120), size: body.size };
+  },
+  async deleteMessage(id: string, mediaPath?: string) {
+    const { error } = await sb.from('messages').delete().eq('id', id);
+    if (!error && mediaPath) void sb.storage.from('chat-media').remove([mediaPath]);
+    return msg(error);
+  },
+  async hideMessage(me: string, id: string) { return msg((await sb.from('message_hides').insert({ user_id: me, message_id: id })).error); },
+  async saveMemory(me: string, image: string): Promise<string | null> {
+    let blob: Blob;
+    try { blob = await (await fetch(image)).blob(); } catch { return 'Das Bild konnte nicht gelesen werden.'; }
+    if (blob.size > 5 * 1024 * 1024) return 'Das Bild ist zu groß (max. 5 MB).';
+    const path = `${me}/${crypto.randomUUID()}.jpg`;
+    const up = await sb.storage.from('memories').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '3600' });
+    if (up.error) return up.error.message;
+    const { error } = await sb.from('memories').insert({ user_id: me, path });
+    if (error) { void sb.storage.from('memories').remove([path]); return error.message; }
+    return null;
+  },
+  async listMemories(): Promise<MemoryItem[]> {
+    const { data, error } = await sb.from('memories').select('id,path,created_at').order('created_at', { ascending: false }).limit(120);
+    if (error) throw error;
+    const rows = (data ?? []) as { id: string; path: string; created_at: string }[];
+    if (rows.length === 0) return [];
+    const { data: urls } = await sb.storage.from('memories').createSignedUrls(rows.map(r => r.path), 3600);
+    return rows.map((r, i) => ({ id: r.id, path: r.path, ts: Date.parse(r.created_at), url: urls?.[i]?.signedUrl ?? '' })).filter(r => r.url);
+  },
+  async deleteMemory(id: string, path: string) {
+    const { error } = await sb.from('memories').delete().eq('id', id);
+    if (!error) void sb.storage.from('memories').remove([path]);
+    return msg(error);
   },
   async signedUrl(path: string): Promise<string | null> { const { data } = await sb.storage.from('chat-media').createSignedUrl(path, 3600); return data?.signedUrl ?? null; },
   async createGroup(name: string, ids: string[]) { return msg((await sb.rpc('create_group', { group_name: name, member_ids: ids })).error); },
