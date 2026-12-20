@@ -102,3 +102,7 @@ export function applyFilterJs(x: CanvasRenderingContext2D, W: number, H: number,
   }
   x.putImageData(img, 0, 0);
 }
+
+export function downloadImage(src: string, name = 'flitz.jpg') {
+  const a = document.createElement('a'); a.href = src; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
