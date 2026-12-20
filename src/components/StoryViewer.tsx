@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { Pause, Play, X } from 'lucide-react';
+import { Bookmark, Download, Pause, Play, X } from 'lucide-react';
+import { downloadImage } from '../lib/image';
 import { ago } from '../lib/time';
 import { useStore } from '../store';
 import Avatar from './Avatar';
@@ -9,7 +10,8 @@ const DURATION = 5000;
 const stop = (e: PointerEvent) => e.stopPropagation();
 
 export default function StoryViewer({ startAuthor, onClose }: { startAuthor: string; onClose: () => void }) {
-  const { stories, friends, markStorySeen } = useStore();
+  const { stories, friends, markStorySeen, saveMemory } = useStore();
+  const [note, setNote] = useState<string | null>(null);
   const [queue] = useState(() => { const ids = stories.map(s => s.authorId); return ids.slice(ids.indexOf(startAuthor)); });
   const [a, setA] = useState(0);
   const [i, setI] = useState(0);
@@ -53,6 +55,7 @@ export default function StoryViewer({ startAuthor, onClose }: { startAuthor: str
 
   return (
     <div className="absolute inset-0 z-40 animate-fade select-none bg-black" onPointerDown={down} onPointerUp={up} onPointerLeave={() => setHeld(false)}>
+      {note && <div role="status" className="absolute inset-x-0 bottom-10 z-10 mx-auto w-fit rounded-full bg-white px-4 py-2 text-sm font-bold text-neutral-900">{note}</div>}
       <SnapFace snap={item} className="h-full w-full" emojiClass="text-9xl" />
       <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/60 to-transparent px-3 pb-8 pt-3">
         <div className="flex gap-1">
@@ -66,6 +69,10 @@ export default function StoryViewer({ startAuthor, onClose }: { startAuthor: str
           <Avatar f={author} size={36} />
           <div className="min-w-0 flex-1"><div className="truncate text-sm font-extrabold">{author.name}</div><div className="text-xs text-white/70">{ago(item.ts)}</div></div>
           <button onPointerDown={stop} onPointerUp={stop} onClick={() => setPaused(v => !v)} aria-label={paused ? 'Fortsetzen' : 'Pausieren'} className="rounded-full bg-black/40 p-2">{paused ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}</button>
+          {queue[a] === 'me' && item.image && <>
+            <button onPointerDown={stop} onPointerUp={stop} onClick={() => downloadImage(item.image!)} aria-label="Auf Gerät speichern" className="rounded-full bg-black/40 p-2"><Download className="h-5 w-5" /></button>
+            <button onPointerDown={stop} onPointerUp={stop} onClick={async () => { setNote((await saveMemory(item.image!)) ?? 'In Erinnerungen gespeichert ✓'); setTimeout(() => setNote(null), 2500); }} aria-label="In Erinnerungen speichern" className="rounded-full bg-black/40 p-2"><Bookmark className="h-5 w-5" /></button>
+          </>}
           <button onPointerDown={stop} onPointerUp={stop} onClick={onClose} aria-label="Schließen" className="rounded-full bg-black/40 p-2"><X className="h-5 w-5" /></button>
         </div>
       </div>
