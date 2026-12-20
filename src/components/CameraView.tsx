@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, ImagePlus, Send, SwitchCamera, Type, X, Zap, ZapOff, Smile, CameraOff } from 'lucide-react';
+import { Bookmark, Download, ImagePlus, Images, Send, SwitchCamera, Type, X, Zap, ZapOff, Smile, CameraOff } from 'lucide-react';
 import { FILTERS, OVERLAYS, STICKERS } from '../lib/filters';
 import { bake, demoImage, fitImage } from '../lib/image';
+import { useStore } from '../store';
+import MemoriesModal from './MemoriesModal';
 import SendModal from './SendModal';
 
 interface Props { active: boolean; onSent: () => void; onEditing: (v: boolean) => void }
 
 export default function CameraView({ active, onSent, onEditing }: Props) {
+  const { saveMemory } = useStore();
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [facing, setFacing] = useState<'user' | 'environment'>('user');
@@ -23,6 +26,8 @@ export default function CameraView({ active, onSent, onEditing }: Props) {
   const [baked, setBaked] = useState<string | null>(null);
   const [toast, setToast] = useState(false);
   const [camErr, setCamErr] = useState<string | null>(null);
+  const [memOpen, setMemOpen] = useState(false);
+  const [info, setInfo] = useState<string | null>(null);
   const filter = FILTERS[fi].c;
   const ovKey = FILTERS[fi].o;
   const ov = ovKey ? OVERLAYS[ovKey] : null;
@@ -76,6 +81,10 @@ export default function CameraView({ active, onSent, onEditing }: Props) {
       ))}
     </div>
   );
+  const toMemory = async () => {
+    try { const e = await saveMemory(await bake(shot!, filter, text, stickers, ovKey)); setInfo(e ?? 'In Erinnerungen gespeichert ✓'); setTimeout(() => setInfo(null), 2500); }
+    catch { setCamErr('Speichern fehlgeschlagen.'); }
+  };
   const round = 'flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur transition active:scale-90';
 
   return (
@@ -106,7 +115,7 @@ export default function CameraView({ active, onSent, onEditing }: Props) {
             <div className="flex items-center justify-center gap-10">
               <button aria-label="Bild hochladen" onClick={() => fileRef.current?.click()} className={round}><ImagePlus className="h-5 w-5" /></button>
               <button aria-label="Foto aufnehmen" onClick={capture} className="h-20 w-20 rounded-full border-[5px] border-white bg-white/20 transition active:scale-90" />
-              <span className="h-11 w-11" />
+              <button aria-label="Erinnerungen" onClick={() => setMemOpen(true)} className={round}><Images className="h-5 w-5" /></button>
             </div>
           </div>
         </>
@@ -130,7 +139,8 @@ export default function CameraView({ active, onSent, onEditing }: Props) {
           <div className="absolute right-4 top-4 flex flex-col gap-3">
             <button aria-label="Text" onClick={() => setTextOpen(true)} className={round}><Type className="h-5 w-5" /></button>
             <button aria-label="Sticker" onClick={() => setStickerOpen(o => !o)} className={round}><Smile className="h-5 w-5" /></button>
-            <button aria-label="Speichern" onClick={download} className={round}><Download className="h-5 w-5" /></button>
+            <button aria-label="Auf Gerät speichern" onClick={download} className={round}><Download className="h-5 w-5" /></button>
+            <button aria-label="In Erinnerungen speichern" onClick={() => void toMemory()} className={round}><Bookmark className="h-5 w-5" /></button>
           </div>
           {stickerOpen && (
             <div className="absolute right-20 top-4 flex max-w-[60%] animate-pop flex-wrap gap-1 rounded-2xl bg-black/60 p-2 text-3xl backdrop-blur">
@@ -148,6 +158,8 @@ export default function CameraView({ active, onSent, onEditing }: Props) {
       {flashAnim && <div className="pointer-events-none absolute inset-0 z-20 animate-fade bg-white" />}
       {baked && <SendModal image={baked} onClose={() => setBaked(null)} onDone={() => { setBaked(null); discard(); setToast(true); setTimeout(() => setToast(false), 1800); onSent(); }} />}
       {camErr && <div role="alert" onClick={() => setCamErr(null)} className="absolute inset-x-4 top-16 z-40 rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white shadow-lg">{camErr}</div>}
+      {info && <div role="status" className="absolute left-1/2 top-16 z-40 -translate-x-1/2 animate-pop rounded-full bg-white px-4 py-2 text-sm font-bold text-neutral-900">{info}</div>}
+      {memOpen && <MemoriesModal onClose={() => setMemOpen(false)} />}
       {toast && <div className="absolute left-1/2 top-16 z-40 -translate-x-1/2 animate-pop rounded-full bg-snap px-4 py-2 text-sm font-bold text-neutral-900">Gesendet ✓</div>}
     </div>
   );
